@@ -99,12 +99,27 @@ export default function CheckResults() {
       pass: [],
     };
 
-    task.results.forEach(result => {
-      groups[result.severity].push(result);
+    filteredProducts.forEach(product => {
+      const results = getProductResults(taskId!, product.id);
+      results.forEach(result => {
+        const matchesSearch = !searchQuery ||
+          product.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          result.message.toLowerCase().includes(searchQuery.toLowerCase());
+
+        const matchesSeverity = severityFilter === 'all' ||
+          result.severity === severityFilter;
+
+        const matchesStatus = statusFilter === 'all' ||
+          result.status === statusFilter;
+
+        if (matchesSearch && matchesSeverity && matchesStatus) {
+          groups[result.severity].push(result);
+        }
+      });
     });
 
     return groups;
-  }, [task.results]);
+  }, [filteredProducts, taskId, getProductResults, searchQuery, severityFilter, statusFilter]);
 
   const getProductByResult = (result: CheckResult) => {
     return task.products.find(p => p.id === result.productId);

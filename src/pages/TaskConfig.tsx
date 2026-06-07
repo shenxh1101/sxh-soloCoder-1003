@@ -14,9 +14,8 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { Badge } from '@/components/ui/Badge';
 import { PLATFORM_NAMES, PLATFORM_CATEGORIES } from '@/data/defaultRules';
 import { parseExcelFile, parseUrls, type ImportedProduct } from '@/utils/excel';
-import { generateMockProduct } from '@/utils/mock';
 import type { Platform, Product } from '@/types';
-import { generateId } from '@/lib/utils';
+import { generateId, createPlaceholderProduct, parseSpecsString, parsePromotionsString } from '@/lib/utils';
 
 export default function TaskConfig() {
   const navigate = useNavigate();
@@ -64,16 +63,70 @@ export default function TaskConfig() {
 
     try {
       const imported = await parseExcelFile(file);
-      const products: Product[] = imported.map((item, index) => ({
-        ...generateMockProduct(platform, index),
-        id: generateId(),
-        url: item.url,
-        title: item.title || `导入商品 ${index + 1}`,
-        sku: item.sku,
-        price: item.price ? { min: item.price, max: item.price } : { min: 99, max: 199 },
-        stock: item.stock || 100,
-        category,
-      }));
+      const products: Product[] = imported.map((item, index) => {
+        const product = createPlaceholderProduct(
+          platform,
+          item.url,
+          item.category || category,
+          item.title
+        );
+        product.id = generateId();
+
+        if (item.title) {
+          product.title = item.title;
+          product.fieldSources.title = 'real';
+        } else {
+          product.title = `导入商品 ${index + 1}`;
+          product.fieldSources.title = 'placeholder';
+        }
+
+        if (item.sku) {
+          product.sku = item.sku;
+          product.fieldSources.sku = 'real';
+        }
+
+        if (item.price !== undefined && item.price !== null) {
+          product.price = { min: item.price, max: item.price };
+          product.fieldSources.price = 'real';
+        }
+
+        if (item.stock !== undefined && item.stock !== null) {
+          product.stock = item.stock;
+          product.fieldSources.stock = 'real';
+        }
+
+        if (item.mainImageCount !== undefined && item.mainImageCount !== null) {
+          product.mainImages = Array(item.mainImageCount).fill('');
+          product.fieldSources.mainImages = 'real';
+        }
+
+        if (item.detailImageCount !== undefined && item.detailImageCount !== null) {
+          product.detailImages = Array(item.detailImageCount).fill('');
+          product.fieldSources.detailImages = 'real';
+        }
+
+        if (item.specs) {
+          product.specs = parseSpecsString(item.specs);
+          product.fieldSources.specs = 'real';
+        }
+
+        if (item.logistics) {
+          product.logistics = item.logistics;
+          product.fieldSources.logistics = 'real';
+        }
+
+        if (item.afterSales) {
+          product.afterSales = item.afterSales;
+          product.fieldSources.afterSales = 'real';
+        }
+
+        if (item.promotions) {
+          product.promotions = parsePromotionsString(item.promotions);
+          product.fieldSources.promotions = 'real';
+        }
+
+        return product;
+      });
 
       setImportedProducts(prev => [...prev, ...products]);
     } catch (error) {
@@ -92,12 +145,9 @@ export default function TaskConfig() {
   const handleAddUrl = () => {
     if (!urlInput.trim()) return;
 
-    const products: Product[] = parseUrls(urlInput).map((item, index) => ({
-      ...generateMockProduct(platform, index),
-      id: generateId(),
-      url: item.url,
-      category,
-    }));
+    const products: Product[] = parseUrls(urlInput).map((item) => 
+      createPlaceholderProduct(platform, item.url, category)
+    );
 
     setImportedProducts(prev => [...prev, ...products]);
     setUrlInput('');
@@ -106,13 +156,11 @@ export default function TaskConfig() {
   const handleBulkImport = () => {
     if (!bulkUrls.trim()) return;
 
-    const products: Product[] = parseUrls(bulkUrls).map((item, index) => ({
-      ...generateMockProduct(platform, index),
-      id: generateId(),
-      url: item.url,
-      title: `批量导入商品 ${index + 1}`,
-      category,
-    }));
+    const products: Product[] = parseUrls(bulkUrls).map((item, index) => {
+      const product = createPlaceholderProduct(platform, item.url, category);
+      product.title = `批量导入商品 ${index + 1}`;
+      return product;
+    });
 
     setImportedProducts(prev => [...prev, ...products]);
     setBulkUrls('');
@@ -369,12 +417,40 @@ export default function TaskConfig() {
                         {index + 1}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-medium text-neutral-900 truncate">{product.title}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium text-neutral-900 truncate">{product.title}</p>
+                          {product.fieldSources.title === 'placeholder' && (
+                            <Badge variant="warning" size="sm">标题待补</Badge>
+                          )}
+                        </div>
                         <p className="text-sm text-neutral-500 truncate">{product.url}</p>
-                        <div className="flex items-center gap-2 mt-1">
-                          <Badge variant="info">{product.mainImages.length} 张主图</Badge>
-                          <Badge variant="secondary">库存: {product.stock}</Badge>
-                          <Badge variant="success">¥{product.price.min}-¥{product.price.max}</Badge>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <Badge 
+                            variant={product.fieldSources.mainImages === 'real' ? 'info' : 'neutral'}
+                            size="sm"
+                          >
+                            {product.fieldSources.mainImages === 'real' ? `${product.mainImages.length} 张主图` : '主图待补'}
+                          </Badge>
+                          <Badge 
+                            variant={product.fieldSources.stock === 'real' ? 'secondary' : 'neutral'}
+                            size="sm"
+                          >
+                            {product.fieldSources.stock === 'real' ? `库存: ${product.stock}` : '库存待补'}
+                          </Badge>
+                          <Badge 
+                            variant={product.fieldSources.price === 'real' ? 'success' : 'neutral'}
+                            size="sm"
+                          >
+                            {product.fieldSources.price === 'real' 
+                              ? `¥${product.price.min}-¥${product.price.max}` 
+                              : '价格待补'}
+                          </Badge>
+                          {product.fieldSources.logistics === 'placeholder' && (
+                            <Badge variant="neutral" size="sm">物流待补</Badge>
+                          )}
+                          {product.fieldSources.afterSales === 'placeholder' && (
+                            <Badge variant="neutral" size="sm">售后待补</Badge>
+                          )}
                         </div>
                       </div>
                       <button

@@ -9,6 +9,7 @@ import RuleSelector from '@/pages/RuleSelector';
 import CheckResults from '@/pages/CheckResults';
 import Suggestions from '@/pages/Suggestions';
 import ReportExport from '@/pages/ReportExport';
+import SharePage from '@/pages/SharePage';
 
 export default function App() {
   const { initializeMockData, tasks } = useAppStore();
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/tasks/:taskId/export" element={<ReportExport />} />
         </Route>
 
+        <Route path="/share/:taskId" element={<SharePage />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </Router>

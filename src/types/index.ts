@@ -35,6 +35,24 @@ export interface Promotion {
   endTime?: string;
 }
 
+export type FieldSource = 'real' | 'placeholder' | 'mock';
+
+export interface ProductFieldSources {
+  url: FieldSource;
+  platform: FieldSource;
+  title: FieldSource;
+  category: FieldSource;
+  mainImages: FieldSource;
+  detailImages: FieldSource;
+  price: FieldSource;
+  stock: FieldSource;
+  specs: FieldSource;
+  logistics: FieldSource;
+  afterSales: FieldSource;
+  promotions: FieldSource;
+  sku: FieldSource;
+}
+
 export interface Product {
   id: string;
   url: string;
@@ -51,6 +69,7 @@ export interface Product {
   promotions: Promotion[];
   sku?: string;
   createdAt?: string;
+  fieldSources: ProductFieldSources;
 }
 
 export interface CheckRule {

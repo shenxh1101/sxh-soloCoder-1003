@@ -3,6 +3,30 @@ import { generateId } from '@/lib/utils';
 import { checkForbiddenWords } from '@/data/forbiddenWords';
 import { calculateSimilarity } from '@/lib/utils';
 
+function isPlaceholder(product: Product, field: keyof Product['fieldSources']): boolean {
+  return product.fieldSources?.[field] === 'placeholder';
+}
+
+function createPlaceholderResult(
+  product: Product,
+  rule: CheckRule,
+  fieldName: string,
+  suggestion: string
+): CheckResult {
+  return {
+    id: generateId(),
+    productId: product.id,
+    dimension: rule.key,
+    severity: 'info',
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+    message: `${fieldName}尚未填写，请上传表格或手动补充信息`,
+    suggestion,
+    actualValue: '未填写',
+    expectedValue: '请补充完整信息',
+  };
+}
+
 export class ProductChecker {
   private product: Product;
   private rules: CheckRule[];
@@ -57,6 +81,15 @@ export class ProductChecker {
   }
 
   private checkTitleLength(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'title')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '商品标题',
+        '请在表格中补充「商品标题」列，或手动编辑商品信息填写标题'
+      );
+    }
+
     const { minTitleLength = 20, maxTitleLength = 60 } = rule.threshold || {};
     const length = this.product.title.length;
     const isPass = length >= minTitleLength && length <= maxTitleLength;
@@ -85,6 +118,17 @@ export class ProductChecker {
   }
 
   private checkForbiddenWords(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'title') && 
+        isPlaceholder(this.product, 'afterSales') && 
+        isPlaceholder(this.product, 'logistics')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '文本内容',
+        '请补充商品标题、售后说明、物流承诺等信息后，才能进行违禁词检测'
+      );
+    }
+
     const textToCheck = `${this.product.title} ${this.product.afterSales} ${this.product.logistics}`;
     const matchedWords = checkForbiddenWords(textToCheck, this.product.platform);
     const isPass = matchedWords.length === 0;
@@ -113,6 +157,15 @@ export class ProductChecker {
   }
 
   private checkMainImageCount(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'mainImages')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '主图数量',
+        '请在表格中补充「主图数量」列，或手动编辑商品信息填写主图张数'
+      );
+    }
+
     const { minMainImages = 5 } = rule.threshold || {};
     const count = this.product.mainImages.length;
     const isPass = count >= minMainImages;
@@ -137,6 +190,15 @@ export class ProductChecker {
   }
 
   private checkDetailImages(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'detailImages')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '详情图数量',
+        '请在表格中补充「详情图数量」列，或手动编辑商品信息填写详情图张数'
+      );
+    }
+
     const count = this.product.detailImages.length;
     const isPass = count >= 3;
     const severity: Severity = isPass ? 'pass' : rule.severity;
@@ -160,6 +222,15 @@ export class ProductChecker {
   }
 
   private checkPriceRange(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'price')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '商品价格',
+        '请在表格中补充「价格」列，或手动编辑商品信息填写价格'
+      );
+    }
+
     const { maxPriceRatio = 3 } = rule.threshold || {};
     const { min, max } = this.product.price;
     const ratio = max / min;
@@ -185,6 +256,15 @@ export class ProductChecker {
   }
 
   private checkStockStatus(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'stock')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '商品库存',
+        '请在表格中补充「库存」列，或手动编辑商品信息填写库存数量'
+      );
+    }
+
     const { minStock = 10 } = rule.threshold || {};
     const stock = this.product.stock;
     const isPass = stock >= minStock;
@@ -213,6 +293,15 @@ export class ProductChecker {
   }
 
   private checkSpecIntegrity(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'specs')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '商品规格',
+        '请在表格中补充「规格」列（格式：颜色:红色,尺寸:M），或手动编辑商品信息填写规格'
+      );
+    }
+
     const { requiredSpecs = ['颜色', '尺寸'] } = rule.threshold || {};
     const specNames = this.product.specs.map(s => s.name);
     const missingSpecs = requiredSpecs.filter(s => !specNames.includes(s));
@@ -238,6 +327,15 @@ export class ProductChecker {
   }
 
   private checkLogistics(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'logistics')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '物流承诺',
+        '请在表格中补充「物流」列，或手动编辑商品信息填写物流承诺'
+      );
+    }
+
     const { requiredLogistics = ['发货时间', '运费', '配送方式'] } = rule.threshold || {};
     const logisticsText = this.product.logistics;
     const missingItems = requiredLogistics.filter(item => !logisticsText.includes(item));
@@ -263,6 +361,15 @@ export class ProductChecker {
   }
 
   private checkAfterSales(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'afterSales')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '售后说明',
+        '请在表格中补充「售后」列，或手动编辑商品信息填写售后说明'
+      );
+    }
+
     const { requiredAfterSales = ['退换货政策', '保修期限', '售后联系方式'] } = rule.threshold || {};
     const afterSalesText = this.product.afterSales;
     const missingItems = requiredAfterSales.filter(item => !afterSalesText.includes(item));
@@ -288,6 +395,15 @@ export class ProductChecker {
   }
 
   private checkPromotionConsistency(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'promotions') && isPlaceholder(this.product, 'title')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '优惠信息',
+        '请补充商品标题和优惠信息后，才能进行优惠一致性检查'
+      );
+    }
+
     const { title, promotions } = this.product;
     const promotionTexts = promotions.map(p => `${p.name}:${p.value}`).join(' ');
     
@@ -321,9 +437,19 @@ export class ProductChecker {
   }
 
   private checkDuplicateRisk(rule: CheckRule): CheckResult {
+    if (isPlaceholder(this.product, 'title')) {
+      return createPlaceholderResult(
+        this.product,
+        rule,
+        '商品标题',
+        '请补充商品标题后，才能进行重复商品风险检测'
+      );
+    }
+
     const { duplicateTitleSimilarity = 0.8 } = rule.threshold || {};
     const similarProducts = this.allProducts.filter(p => {
       if (p.id === this.product.id) return false;
+      if (isPlaceholder(p, 'title')) return false;
       const similarity = calculateSimilarity(this.product.title, p.title);
       return similarity >= duplicateTitleSimilarity;
     });

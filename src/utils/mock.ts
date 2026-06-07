@@ -1,6 +1,24 @@
-import type { Product, Task, CheckRule, Platform } from '@/types';
-import { generateId } from '@/lib/utils';
+import type { Product, Task, CheckRule, Platform, ProductFieldSources } from '@/types';
+import { generateId, createPlaceholderFieldSources } from '@/lib/utils';
 import { DEFAULT_RULES, PLATFORM_CATEGORIES } from '@/data/defaultRules';
+
+function createMockFieldSources(): ProductFieldSources {
+  return {
+    url: 'mock',
+    platform: 'mock',
+    title: 'mock',
+    category: 'mock',
+    mainImages: 'mock',
+    detailImages: 'mock',
+    price: 'mock',
+    stock: 'mock',
+    specs: 'mock',
+    logistics: 'mock',
+    afterSales: 'mock',
+    promotions: 'mock',
+    sku: 'mock',
+  };
+}
 
 const PRODUCT_TITLES = [
   '夏季新款纯棉短袖T恤男士宽松休闲上衣',
@@ -106,6 +124,7 @@ export function generateMockProduct(platform: Platform, index: number): Product 
         ],
     sku: `SKU${randomInt(100000, 999999)}`,
     createdAt: new Date(Date.now() - randomInt(0, 7 * 24 * 60 * 60 * 1000)).toISOString(),
+    fieldSources: createMockFieldSources(),
   };
 }
 
@@ -148,17 +167,17 @@ export function generateMockTasks(count: number): Task[] {
 }
 
 export function generateSampleProduct(url: string, platform: Platform): Product {
-  const title = `导入商品_${Date.now()}`;
+  const sources = createPlaceholderFieldSources();
+  sources.url = 'real';
+  sources.platform = 'real';
   
   return {
     id: generateId(),
     url,
-    title,
+    title: '待补充商品标题',
     category: '未分类',
     platform,
-    mainImages: [
-      `https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=${encodeURIComponent('product main image')}&image_size=square`,
-    ],
+    mainImages: [],
     detailImages: [],
     price: { min: 0, max: 0 },
     stock: 0,
@@ -166,7 +185,8 @@ export function generateSampleProduct(url: string, platform: Platform): Product 
     logistics: '',
     afterSales: '',
     promotions: [],
-    sku: '',
+    sku: undefined,
     createdAt: new Date().toISOString(),
+    fieldSources: sources,
   };
 }

@@ -9,6 +9,13 @@ export interface ImportedProduct {
   sku?: string;
   price?: number;
   stock?: number;
+  mainImageCount?: number;
+  detailImageCount?: number;
+  specs?: string;
+  logistics?: string;
+  afterSales?: string;
+  promotions?: string;
+  category?: string;
 }
 
 export function parseExcelFile(file: File): Promise<ImportedProduct[]> {
@@ -28,6 +35,13 @@ export function parseExcelFile(file: File): Promise<ImportedProduct[]> {
           sku: row['SKU'] || row['sku'] || row['商品编码'],
           price: row['价格'] || row['price'] || row['Price'],
           stock: row['库存'] || row['stock'] || row['Stock'],
+          mainImageCount: row['主图数量'] || row['主图张数'] || row['mainImageCount'],
+          detailImageCount: row['详情图数量'] || row['详情图张数'] || row['detailImageCount'],
+          specs: row['规格'] || row['商品规格'] || row['specs'],
+          logistics: row['物流'] || row['物流承诺'] || row['logistics'],
+          afterSales: row['售后'] || row['售后说明'] || row['afterSales'],
+          promotions: row['优惠'] || row['促销信息'] || row['promotions'],
+          category: row['类目'] || row['商品类目'] || row['category'],
         })).filter(p => p.url);
 
         resolve(products);

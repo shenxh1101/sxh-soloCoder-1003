@@ -1,7 +1,7 @@
 import React from 'react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import type { Severity, ResultStatus, TaskStatus } from '@/types';
+import type { Severity, ResultStatus, TaskStatus, Product, Platform, ProductFieldSources, FieldSource, Spec, Promotion } from '@/types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -217,4 +217,84 @@ export function highlightText(text: string, keywords: string[]): React.ReactNode
     }
     return <span key={index}>{part}</span>;
   });
+}
+
+export function createPlaceholderFieldSources(): ProductFieldSources {
+  return {
+    url: 'placeholder',
+    platform: 'placeholder',
+    title: 'placeholder',
+    category: 'placeholder',
+    mainImages: 'placeholder',
+    detailImages: 'placeholder',
+    price: 'placeholder',
+    stock: 'placeholder',
+    specs: 'placeholder',
+    logistics: 'placeholder',
+    afterSales: 'placeholder',
+    promotions: 'placeholder',
+    sku: 'placeholder',
+  };
+}
+
+export function createPlaceholderProduct(
+  platform: Platform,
+  url: string,
+  category: string,
+  title?: string
+): Product {
+  const sources = createPlaceholderFieldSources();
+  sources.platform = 'real';
+  sources.url = 'real';
+  sources.category = 'real';
+
+  if (title) {
+    sources.title = 'real';
+  }
+
+  return {
+    id: generateId(),
+    url,
+    title: title || '待补充商品标题',
+    category,
+    platform,
+    mainImages: [],
+    detailImages: [],
+    price: { min: 0, max: 0 },
+    stock: 0,
+    specs: [],
+    logistics: '',
+    afterSales: '',
+    promotions: [],
+    sku: undefined,
+    createdAt: new Date().toISOString(),
+    fieldSources: sources,
+  };
+}
+
+export function parseSpecsString(specsStr?: string): Spec[] {
+  if (!specsStr) return [];
+  try {
+    const pairs = specsStr.split(/[，,；;]/).filter(Boolean);
+    return pairs.map(pair => {
+      const [name, value] = pair.split(/[:：=]/).map(s => s.trim());
+      return { name: name || '规格', value: value || '' };
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function parsePromotionsString(promotionsStr?: string): Promotion[] {
+  if (!promotionsStr) return [];
+  try {
+    const items = promotionsStr.split(/[，,；;]/).filter(Boolean);
+    return items.map((item, index) => ({
+      type: 'discount' as const,
+      name: `促销${index + 1}`,
+      value: item.trim(),
+    }));
+  } catch {
+    return [];
+  }
 }
