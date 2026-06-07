@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { 
   Search, Filter, CheckCircle, AlertCircle, AlertTriangle, 
@@ -121,11 +121,29 @@ export default function CheckResults() {
     return task.products.find(p => p.id === result.productId);
   };
 
-  const handleSelectAllResults = () => {
-    const allResultIds = filteredProducts.flatMap(p => 
+  const visibleResultIds = useMemo(() => {
+    return filteredProducts.flatMap(p => 
       (filteredResultsMap[p.id] || []).map(r => r.id)
     );
-    setSelectedResults(selectedResults.length === allResultIds.length ? [] : allResultIds);
+  }, [filteredProducts, filteredResultsMap]);
+
+  useEffect(() => {
+    setSelectedResults(prev => {
+      const newSelected = prev.filter(id => visibleResultIds.includes(id));
+      return newSelected.length === prev.length ? prev : newSelected;
+    });
+  }, [visibleResultIds]);
+
+  const isAllSelected = visibleResultIds.length > 0 && 
+    visibleResultIds.every(id => selectedResults.includes(id));
+
+  const handleSelectAllResults = () => {
+    if (isAllSelected) {
+      setSelectedResults(prev => prev.filter(id => !visibleResultIds.includes(id)));
+    } else {
+      const newSelected = [...new Set([...selectedResults, ...visibleResultIds])];
+      setSelectedResults(newSelected);
+    }
   };
 
   const handleSelectResult = (resultId: string) => {
@@ -138,8 +156,10 @@ export default function CheckResults() {
 
   const handleBatchUpdate = async (status: ResultStatus) => {
     if (selectedResults.length === 0) return;
-    batchUpdateStatus(taskId!, selectedResults, status);
-    setSelectedResults([]);
+    const visibleSelected = selectedResults.filter(id => visibleResultIds.includes(id));
+    if (visibleSelected.length === 0) return;
+    batchUpdateStatus(taskId!, visibleSelected, status);
+    setSelectedResults(prev => prev.filter(id => !visibleSelected.includes(id)));
     setBatchAction(null);
   };
 
@@ -464,11 +484,11 @@ export default function CheckResults() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Checkbox
-                  checked={selectedResults.length > 0}
+                  checked={isAllSelected}
                   onCheckedChange={handleSelectAllResults}
                 />
                 <span className="text-sm font-medium text-neutral-700">
-                  已选择 {selectedResults.length} 条结果
+                  已选择 {selectedResults.filter(id => visibleResultIds.includes(id)).length} / {visibleResultIds.length} 条结果
                 </span>
               </div>
               <div className="flex items-center gap-2">

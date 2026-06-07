@@ -33,18 +33,34 @@ export default function SharePage() {
     note?: string;
   } | null>(null);
   const [dataLoadError, setDataLoadError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const dataParam = searchParams.get('d');
+    const localTask = taskId ? getTask(taskId) : undefined;
+    
+    if (localTask) {
+      setIsLoading(false);
+      return;
+    }
+    
     if (dataParam) {
-      const decoded = decodeShareData(dataParam) as any;
-      if (decoded && decoded.task) {
-        setDecodedData(decoded);
-      } else {
+      try {
+        const decoded = decodeShareData(dataParam) as any;
+        if (decoded && decoded.task) {
+          setDecodedData(decoded);
+        } else {
+          setDataLoadError('数据解析失败，链接可能已损坏');
+        }
+      } catch (e) {
         setDataLoadError('数据解析失败，链接可能已损坏');
       }
+    } else if (!localTask) {
+      setDataLoadError('无效的分享链接');
     }
-  }, [searchParams]);
+    
+    setIsLoading(false);
+  }, [searchParams, taskId, getTask]);
 
   const localTask = taskId ? getTask(taskId) : undefined;
   const task = localTask || decodedData?.task as Task | undefined;
@@ -59,7 +75,20 @@ export default function SharePage() {
     note: decodedData.note,
   } : undefined);
 
-  if (!task) {
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary-50 to-neutral-50 flex items-center justify-center p-8">
+        <Card className="max-w-md w-full">
+          <CardContent className="text-center py-12">
+            <div className="w-12 h-12 border-4 border-primary-200 border-t-primary-600 rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-neutral-600">加载中...</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!task || dataLoadError) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-primary-50 to-neutral-50 flex items-center justify-center p-8">
         <Card className="max-w-md w-full">
