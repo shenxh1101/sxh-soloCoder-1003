@@ -8,6 +8,7 @@ interface SelectContextType {
   value: string;
   setValue: (value: string) => void;
   onValueChange?: (value: string) => void;
+  disabled: boolean;
 }
 
 const SelectContext = React.createContext<SelectContextType | null>(null);
@@ -25,9 +26,10 @@ export interface SelectProps {
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
+  disabled?: boolean;
 }
 
-export function Select({ children, value, defaultValue, onValueChange }: SelectProps) {
+export function Select({ children, value, defaultValue, onValueChange, disabled = false }: SelectProps) {
   const [open, setOpen] = React.useState(false);
   const [internalValue, setInternalValue] = React.useState(value || defaultValue || '');
 
@@ -38,6 +40,7 @@ export function Select({ children, value, defaultValue, onValueChange }: SelectP
   }, [value]);
 
   const handleValueChange = (newValue: string) => {
+    if (disabled) return;
     if (value === undefined) {
       setInternalValue(newValue);
     }
@@ -45,14 +48,21 @@ export function Select({ children, value, defaultValue, onValueChange }: SelectP
     setOpen(false);
   };
 
+  const handleSetOpen = (newOpen: boolean) => {
+    if (!disabled) {
+      setOpen(newOpen);
+    }
+  };
+
   return (
     <SelectContext.Provider
       value={{
         open,
-        setOpen,
+        setOpen: handleSetOpen,
         value: value !== undefined ? value : internalValue,
         setValue: handleValueChange,
         onValueChange,
+        disabled,
       }}
     >
       <div className="relative">{children}</div>
@@ -63,18 +73,21 @@ export function Select({ children, value, defaultValue, onValueChange }: SelectP
 export interface SelectTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
 
 export const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(
-  ({ className, children, ...props }, ref) => {
-    const { open, setOpen } = useSelectContext();
+  ({ className, children, disabled, ...props }, ref) => {
+    const { open, setOpen, disabled: contextDisabled } = useSelectContext();
+    const isDisabled = disabled || contextDisabled;
     return (
       <button
         ref={ref}
         type="button"
+        disabled={isDisabled}
         className={cn(
           'flex w-full items-center justify-between rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all duration-200 hover:border-neutral-400',
           open && 'ring-2 ring-primary-500 border-primary-500',
+          isDisabled && 'opacity-50 cursor-not-allowed hover:border-neutral-300',
           className
         )}
-        onClick={() => setOpen(!open)}
+        onClick={() => !isDisabled && setOpen(!open)}
         {...props}
       >
         {children}

@@ -19,6 +19,17 @@ import {
 } from '@/lib/utils';
 import type { CheckResult, Product, ResultStatus, Severity, Task, ShareLink } from '@/types';
 
+function isValidTaskData(data: any): data is Task {
+  return (
+    data &&
+    typeof data === 'object' &&
+    Array.isArray(data.products) &&
+    Array.isArray(data.results) &&
+    typeof data.name === 'string' &&
+    typeof data.platform === 'string'
+  );
+}
+
 export default function SharePage() {
   const navigate = useNavigate();
   const { taskId } = useParams();
@@ -27,7 +38,7 @@ export default function SharePage() {
   const { getTask, getTaskStats, getProductResults, shareLinks } = useAppStore();
   
   const [decodedData, setDecodedData] = useState<{
-    task: Partial<Task>;
+    task: Task;
     expiresAt: string;
     assignee?: string;
     note?: string;
@@ -47,8 +58,11 @@ export default function SharePage() {
     if (dataParam) {
       try {
         const decoded = decodeShareData(dataParam) as any;
-        if (decoded && decoded.task) {
-          setDecodedData(decoded);
+        if (decoded && decoded.task && isValidTaskData(decoded.task)) {
+          setDecodedData({
+            ...decoded,
+            task: decoded.task,
+          });
         } else {
           setDataLoadError('数据解析失败，链接可能已损坏');
         }
@@ -63,7 +77,7 @@ export default function SharePage() {
   }, [searchParams, taskId, getTask]);
 
   const localTask = taskId ? getTask(taskId) : undefined;
-  const task = localTask || decodedData?.task as Task | undefined;
+  const task = localTask || decodedData?.task;
   const localShareLink = taskId ? shareLinks.find(s => s.taskId === taskId) : undefined;
   
   const shareLink: ShareLink | undefined = localShareLink || (decodedData ? {
@@ -113,12 +127,14 @@ export default function SharePage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const safeTaskResults = task?.results || [];
+
   const localGetProductResults = (productId: string) => {
-    return task.results?.filter(r => r.productId === productId) || [];
+    return safeTaskResults.filter(r => r.productId === productId);
   };
 
   const localGetTaskStats = () => {
-    const results = task.results || [];
+    const results = safeTaskResults;
     const issues = results.filter(r => r.severity !== 'pass');
     
     return {
@@ -136,7 +152,7 @@ export default function SharePage() {
     ? getProductResults(taskId!, productId)
     : localGetProductResults(productId);
 
-  const stats = localTask ? getTaskStats(taskId!) : localGetTaskStats();
+  const stats = localTask ? (getTaskStats(taskId!) || localGetTaskStats()) : localGetTaskStats();
 
   const filteredResultsMap = useMemo(() => {
     const map: Record<string, CheckResult[]> = {};
@@ -191,9 +207,9 @@ export default function SharePage() {
     return task.products.find(p => p.id === result.productId);
   };
 
-  const isExpired = shareLink ? new Date(shareLink.expiresAt) < new Date() : false;
+  const isExpired = shareLink?.expiresAt ? new Date(shareLink.expiresAt) < new Date() : false;
 
-  if (isExpired) {
+  if (shareLink && isExpired) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-primary-50 to-neutral-50 flex items-center justify-center p-8">
         <Card className="max-w-md w-full">
@@ -336,7 +352,7 @@ export default function SharePage() {
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-neutral-500">平台</span>
-                <span className="font-medium text-neutral-800">{PLATFORM_NAMES[task.platform]}</span>
+                <span className="font-medium text-neutral-800">{PLATFORM_NAMES[task.platform as keyof typeof PLATFORM_NAMES] || task.platform}</span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-neutral-500">类目</span>
@@ -579,7 +595,7 @@ export default function SharePage() {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
-                      {task.results
+                      {safeTaskResults
                         .filter(r => r.severity !== 'pass')
                         .sort((a, b) => {
                           const severityOrder = { critical: 0, warning: 1, info: 2 };

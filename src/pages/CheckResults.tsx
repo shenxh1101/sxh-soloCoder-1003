@@ -478,8 +478,8 @@ export default function CheckResults() {
         </CardContent>
       </Card>
 
-      {selectedResults.length > 0 && (
-        <Card className="mb-6 border-primary-300 bg-primary-50/30">
+      {visibleResultIds.length > 0 && (
+        <Card className={`mb-6 ${selectedResults.filter(id => visibleResultIds.includes(id)).length > 0 ? 'border-primary-300 bg-primary-50/30' : 'border-neutral-200 bg-white'}`}>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -495,7 +495,8 @@ export default function CheckResults() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setSelectedResults([])}
+                  onClick={() => setSelectedResults(prev => prev.filter(id => !visibleResultIds.includes(id)))}
+                  disabled={selectedResults.filter(id => visibleResultIds.includes(id)).length === 0}
                 >
                   取消选择
                 </Button>
@@ -505,6 +506,7 @@ export default function CheckResults() {
                     if (val) handleBatchUpdate(val as ResultStatus);
                     setBatchAction(null);
                   }}
+                  disabled={selectedResults.filter(id => visibleResultIds.includes(id)).length === 0}
                 >
                   <SelectTrigger className="w-32">
                     <SelectValue placeholder="批量操作" />
