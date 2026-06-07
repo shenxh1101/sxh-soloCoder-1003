@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Task, Product, CheckResult, CheckRule, ExportConfig, ShareLink, TaskStats, ResultStatus } from '@/types';
-import { generateId } from '@/lib/utils';
+import { generateId, encodeShareData, createShareTaskData } from '@/lib/utils';
 import { DEFAULT_RULES, getRulesByPlatform } from '@/data/defaultRules';
 import { generateMockTasks } from '@/utils/mock';
 import { checkAllProducts } from '@/utils/checker';
@@ -316,13 +316,26 @@ export const useAppStore = create<AppState>()(
       },
 
       generateShareLink: (taskId, assignee, note) => {
-        const link: ShareLink = {
-          id: generateId(),
-          taskId,
-          url: `${window.location.origin}/share/${taskId}`,
+        const task = get().tasks.find(t => t.id === taskId);
+        const shareData = task ? createShareTaskData(task) : null;
+        const encodedData = shareData ? encodeShareData({
+          task: shareData,
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
           assignee,
           note,
+        }) : '';
+        
+        const baseUrl = `${window.location.origin}/share/${taskId}`;
+        const url = encodedData ? `${baseUrl}?d=${encodedData}` : baseUrl;
+
+        const link: ShareLink = {
+          id: generateId(),
+          taskId,
+          url,
+          expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          assignee,
+          note,
+          encodedData,
         };
 
         set(state => ({

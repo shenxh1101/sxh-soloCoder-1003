@@ -395,12 +395,16 @@ export class ProductChecker {
   }
 
   private checkPromotionConsistency(rule: CheckRule): CheckResult {
-    if (isPlaceholder(this.product, 'promotions') && isPlaceholder(this.product, 'title')) {
+    if (isPlaceholder(this.product, 'promotions') || isPlaceholder(this.product, 'title')) {
+      const missingFields = [];
+      if (isPlaceholder(this.product, 'title')) missingFields.push('商品标题');
+      if (isPlaceholder(this.product, 'promotions')) missingFields.push('优惠信息');
+      
       return createPlaceholderResult(
         this.product,
         rule,
         '优惠信息',
-        '请补充商品标题和优惠信息后，才能进行优惠一致性检查'
+        `请补充${missingFields.join('和')}后，才能进行优惠一致性检查`
       );
     }
 

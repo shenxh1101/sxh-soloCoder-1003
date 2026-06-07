@@ -68,40 +68,12 @@ export default function CheckResults() {
     { label: '查看结果', status: task.status === 'completed' ? 'current' as const : 'pending' as const },
   ];
 
-  const filteredProducts = useMemo(() => {
-    return task.products.filter(product => {
-      const results = getProductResults(taskId!, product.id);
-      const hasIssues = results.some(r => r.severity !== 'pass');
-      
-      if (severityFilter === 'all' && statusFilter === 'all' && !searchQuery) {
-        return true;
-      }
-
-      const matchesSearch = !searchQuery || 
-        product.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        results.some(r => r.message.toLowerCase().includes(searchQuery.toLowerCase()));
-
-      const matchesSeverity = severityFilter === 'all' || 
-        results.some(r => r.severity === severityFilter);
-
-      const matchesStatus = statusFilter === 'all' ||
-        results.some(r => r.status === statusFilter);
-
-      return matchesSearch && matchesSeverity && matchesStatus;
-    });
-  }, [task.products, searchQuery, severityFilter, statusFilter, taskId, getProductResults]);
-
-  const groupedResults = useMemo(() => {
-    const groups: Record<Severity, CheckResult[]> = {
-      critical: [],
-      warning: [],
-      info: [],
-      pass: [],
-    };
-
-    filteredProducts.forEach(product => {
-      const results = getProductResults(taskId!, product.id);
-      results.forEach(result => {
+  const filteredResultsMap = useMemo(() => {
+    const map: Record<string, CheckResult[]> = {};
+    
+    task.products.forEach(product => {
+      const allResults = getProductResults(taskId!, product.id);
+      const filtered = allResults.filter(result => {
         const matchesSearch = !searchQuery ||
           product.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
           result.message.toLowerCase().includes(searchQuery.toLowerCase());
@@ -112,14 +84,38 @@ export default function CheckResults() {
         const matchesStatus = statusFilter === 'all' ||
           result.status === statusFilter;
 
-        if (matchesSearch && matchesSeverity && matchesStatus) {
-          groups[result.severity].push(result);
-        }
+        return matchesSearch && matchesSeverity && matchesStatus;
+      });
+      
+      if (filtered.length > 0 || (severityFilter === 'all' && statusFilter === 'all' && !searchQuery)) {
+        map[product.id] = filtered;
+      }
+    });
+
+    return map;
+  }, [task.products, searchQuery, severityFilter, statusFilter, taskId, getProductResults]);
+
+  const filteredProducts = useMemo(() => {
+    return task.products.filter(product => filteredResultsMap[product.id] !== undefined);
+  }, [task.products, filteredResultsMap]);
+
+  const groupedResults = useMemo(() => {
+    const groups: Record<Severity, CheckResult[]> = {
+      critical: [],
+      warning: [],
+      info: [],
+      pass: [],
+    };
+
+    filteredProducts.forEach(product => {
+      const results = filteredResultsMap[product.id] || [];
+      results.forEach(result => {
+        groups[result.severity].push(result);
       });
     });
 
     return groups;
-  }, [filteredProducts, taskId, getProductResults, searchQuery, severityFilter, statusFilter]);
+  }, [filteredProducts, filteredResultsMap]);
 
   const getProductByResult = (result: CheckResult) => {
     return task.products.find(p => p.id === result.productId);
@@ -127,7 +123,7 @@ export default function CheckResults() {
 
   const handleSelectAllResults = () => {
     const allResultIds = filteredProducts.flatMap(p => 
-      getProductResults(taskId!, p.id).map(r => r.id)
+      (filteredResultsMap[p.id] || []).map(r => r.id)
     );
     setSelectedResults(selectedResults.length === allResultIds.length ? [] : allResultIds);
   };
@@ -223,7 +219,7 @@ export default function CheckResults() {
   };
 
   const renderProductSection = (product: Product, index: number) => {
-    const results = getProductResults(taskId!, product.id);
+    const results = filteredResultsMap[product.id] || [];
     const issues = results.filter(r => r.severity !== 'pass');
     const isExpanded = expandedProduct === product.id;
     

@@ -1,7 +1,7 @@
 import React from 'react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import type { Severity, ResultStatus, TaskStatus, Product, Platform, ProductFieldSources, FieldSource, Spec, Promotion } from '@/types';
+import type { Severity, ResultStatus, TaskStatus, Product, Platform, ProductFieldSources, FieldSource, Spec, Promotion, Task } from '@/types';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -297,4 +297,56 @@ export function parsePromotionsString(promotionsStr?: string): Promotion[] {
   } catch {
     return [];
   }
+}
+
+export function encodeShareData(data: unknown): string {
+  try {
+    const jsonStr = JSON.stringify(data);
+    const utf8Str = unescape(encodeURIComponent(jsonStr));
+    const base64 = btoa(utf8Str);
+    return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+  } catch (error) {
+    console.error('Failed to encode share data:', error);
+    return '';
+  }
+}
+
+export function decodeShareData(encoded: string): unknown | null {
+  try {
+    let base64 = encoded.replace(/-/g, '+').replace(/_/g, '/');
+    while (base64.length % 4) {
+      base64 += '=';
+    }
+    const utf8Str = atob(base64);
+    const jsonStr = decodeURIComponent(escape(utf8Str));
+    return JSON.parse(jsonStr);
+  } catch (error) {
+    console.error('Failed to decode share data:', error);
+    return null;
+  }
+}
+
+export function createShareTaskData(task: Task): Partial<Task> {
+  return {
+    id: task.id,
+    name: task.name,
+    platform: task.platform,
+    category: task.category,
+    products: task.products.map(p => ({
+      id: p.id,
+      url: p.url,
+      title: p.title,
+      category: p.category,
+      platform: p.platform,
+      mainImages: p.mainImages.slice(0, 1),
+      price: p.price,
+      stock: p.stock,
+      fieldSources: p.fieldSources,
+    })),
+    results: task.results,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+    status: task.status,
+    assignee: task.assignee,
+  };
 }

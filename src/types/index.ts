@@ -149,6 +149,7 @@ export interface ShareLink {
   expiresAt: string;
   assignee?: string;
   note?: string;
+  encodedData?: string;
 }
 
 export interface ForbiddenWord {

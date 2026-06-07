@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle, CheckCircle, AlertTriangle, Info, XCircle,
   FileText, Calendar, User, Tag, BarChart3,
@@ -15,23 +15,49 @@ import { Progress } from '@/components/ui/Progress';
 import { DIMENSION_NAMES, PLATFORM_NAMES } from '@/data/defaultRules';
 import {
   getSeverityLabel, getSeverityColor, getSeverityBgColor,
-  getStatusLabel, formatDate
+  getStatusLabel, formatDate, decodeShareData
 } from '@/lib/utils';
-import type { CheckResult, Product, ResultStatus, Severity } from '@/types';
+import type { CheckResult, Product, ResultStatus, Severity, Task, ShareLink } from '@/types';
 
 export default function SharePage() {
   const navigate = useNavigate();
   const { taskId } = useParams();
+  const [searchParams] = useSearchParams();
 
   const { getTask, getTaskStats, getProductResults, shareLinks } = useAppStore();
-  const task = taskId ? getTask(taskId) : undefined;
-  const shareLink = taskId ? shareLinks.find(s => s.taskId === taskId) : undefined;
+  
+  const [decodedData, setDecodedData] = useState<{
+    task: Partial<Task>;
+    expiresAt: string;
+    assignee?: string;
+    note?: string;
+  } | null>(null);
+  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'issues' | 'suggestions'>('overview');
-  const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
-  const [severityFilter, setSeverityFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  useEffect(() => {
+    const dataParam = searchParams.get('d');
+    if (dataParam) {
+      const decoded = decodeShareData(dataParam) as any;
+      if (decoded && decoded.task) {
+        setDecodedData(decoded);
+      } else {
+        setDataLoadError('数据解析失败，链接可能已损坏');
+      }
+    }
+  }, [searchParams]);
+
+  const localTask = taskId ? getTask(taskId) : undefined;
+  const task = localTask || decodedData?.task as Task | undefined;
+  const localShareLink = taskId ? shareLinks.find(s => s.taskId === taskId) : undefined;
+  
+  const shareLink: ShareLink | undefined = localShareLink || (decodedData ? {
+    id: taskId || '',
+    taskId: taskId || '',
+    url: window.location.href,
+    expiresAt: decodedData.expiresAt,
+    assignee: decodedData.assignee,
+    note: decodedData.note,
+  } : undefined);
 
   if (!task) {
     return (
@@ -41,7 +67,7 @@ export default function SharePage() {
             <AlertCircle className="w-16 h-16 text-neutral-300 mx-auto mb-4" />
             <h3 className="text-xl font-semibold text-neutral-800 mb-2">链接无效或已过期</h3>
             <p className="text-neutral-500 mb-6">
-              该分享链接不存在或已过期，请联系分享人获取最新链接。
+              {dataLoadError || '该分享链接不存在或已过期，请联系分享人获取最新链接。'}
             </p>
             <Button onClick={() => navigate('/dashboard')}>
               返回首页
@@ -52,42 +78,43 @@ export default function SharePage() {
     );
   }
 
-  const stats = getTaskStats(taskId!);
+  const [activeTab, setActiveTab] = useState<'overview' | 'issues' | 'suggestions'>('overview');
+  const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
+  const [severityFilter, setSeverityFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredProducts = useMemo(() => {
-    return task.products.filter(product => {
-      const results = getProductResults(taskId!, product.id);
-      const issues = results.filter(r => r.severity !== 'pass');
+  const localGetProductResults = (productId: string) => {
+    return task.results?.filter(r => r.productId === productId) || [];
+  };
 
-      if (severityFilter === 'all' && statusFilter === 'all' && !searchQuery) {
-        return true;
-      }
-
-      const matchesSearch = !searchQuery ||
-        product.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        issues.some(r => r.message.toLowerCase().includes(searchQuery.toLowerCase()));
-
-      const matchesSeverity = severityFilter === 'all' ||
-        issues.some(r => r.severity === severityFilter);
-
-      const matchesStatus = statusFilter === 'all' ||
-        issues.some(r => r.status === statusFilter);
-
-      return matchesSearch && matchesSeverity && matchesStatus;
-    });
-  }, [task.products, searchQuery, severityFilter, statusFilter, taskId, getProductResults]);
-
-  const groupedResults = useMemo(() => {
-    const groups: Record<Severity, CheckResult[]> = {
-      critical: [],
-      warning: [],
-      info: [],
-      pass: [],
+  const localGetTaskStats = () => {
+    const results = task.results || [];
+    const issues = results.filter(r => r.severity !== 'pass');
+    
+    return {
+      total: issues.length,
+      critical: results.filter(r => r.severity === 'critical').length,
+      warning: results.filter(r => r.severity === 'warning').length,
+      info: results.filter(r => r.severity === 'info').length,
+      pass: results.filter(r => r.severity === 'pass').length,
+      resolved: issues.filter(r => r.status === 'resolved').length,
+      pending: issues.filter(r => r.status === 'pending' || r.status === 'confirmed').length,
     };
+  };
 
-    filteredProducts.forEach(product => {
-      const results = getProductResults(taskId!, product.id);
-      results.forEach(result => {
+  const getTaskResults = (productId: string) => localTask 
+    ? getProductResults(taskId!, productId)
+    : localGetProductResults(productId);
+
+  const stats = localTask ? getTaskStats(taskId!) : localGetTaskStats();
+
+  const filteredResultsMap = useMemo(() => {
+    const map: Record<string, CheckResult[]> = {};
+    
+    task.products.forEach(product => {
+      const allResults = getTaskResults(product.id);
+      const filtered = allResults.filter(result => {
         const matchesSearch = !searchQuery ||
           product.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
           result.message.toLowerCase().includes(searchQuery.toLowerCase());
@@ -98,14 +125,38 @@ export default function SharePage() {
         const matchesStatus = statusFilter === 'all' ||
           result.status === statusFilter;
 
-        if (matchesSearch && matchesSeverity && matchesStatus) {
-          groups[result.severity].push(result);
-        }
+        return matchesSearch && matchesSeverity && matchesStatus;
+      });
+      
+      if (filtered.length > 0 || (severityFilter === 'all' && statusFilter === 'all' && !searchQuery)) {
+        map[product.id] = filtered;
+      }
+    });
+
+    return map;
+  }, [task.products, searchQuery, severityFilter, statusFilter, taskId, getProductResults]);
+
+  const filteredProducts = useMemo(() => {
+    return task.products.filter(product => filteredResultsMap[product.id] !== undefined);
+  }, [task.products, filteredResultsMap]);
+
+  const groupedResults = useMemo(() => {
+    const groups: Record<Severity, CheckResult[]> = {
+      critical: [],
+      warning: [],
+      info: [],
+      pass: [],
+    };
+
+    filteredProducts.forEach(product => {
+      const results = filteredResultsMap[product.id] || [];
+      results.forEach(result => {
+        groups[result.severity].push(result);
       });
     });
 
     return groups;
-  }, [filteredProducts, taskId, getProductResults, searchQuery, severityFilter, statusFilter]);
+  }, [filteredProducts, filteredResultsMap]);
 
   const getProductByResult = (result: CheckResult) => {
     return task.products.find(p => p.id === result.productId);
@@ -355,7 +406,7 @@ export default function SharePage() {
               <TabsContent value="overview">
                 <div className="space-y-3">
                   {filteredProducts.map((product) => {
-                    const results = getProductResults(taskId!, product.id);
+                    const results = filteredResultsMap[product.id] || [];
                     const issues = results.filter(r => r.severity !== 'pass');
                     const isExpanded = expandedProduct === product.id;
 
